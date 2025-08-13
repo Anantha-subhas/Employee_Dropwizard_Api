@@ -5,8 +5,8 @@ import io.dropwizard.setup.Environment
 
 class App : Application<AppConfig>() {
     override fun run(config: AppConfig, env: Environment) {
-        val employeeDAO = EmployeeDAO()
-        env.jersey().register(EmployeeResource(employeeDAO))
+        val employeeManager = EmployeeManager()
+        env.jersey().register(EmployeeResource(employeeManager))
         // Configure Jackson's ObjectMapper to support Kotlin
         env.objectMapper.registerModule(KotlinModule())
     }

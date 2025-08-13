@@ -2,14 +2,22 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Duration
 
-class EmployeeDAO {
+class EmployeeManager {
     private val employees = mutableListOf<Employee>()
+    private val attendanceRecords = mutableListOf<AttendanceRecord>()
 
     fun getAll(): List<Employee> = employees
+
+    fun deleteById(id: String): Boolean {
+        return employees.removeIf { it.id == id }
+    }
 
     fun add(employee: Employee): Employee {
         employees.add(employee)
         return employee
+    }
+    fun getById(id: String): Employee? {
+        return employees.find { it.id == id }
     }
 
     fun findById(id: String) = employees.find { it.id == id }
@@ -19,11 +27,17 @@ class EmployeeDAO {
 
         if (date.isAfter(LocalDate.now())) return "Date cannot be in the future"
 
-        val existing = emp.attendance.find { it.date == date }
+        val existing = attendanceRecords.find { it.employeeId == id && it.date == date }
         if (existing != null && existing.checkInTime != null) return "Already checked in for this date"
 
         if (existing == null) {
-            emp.attendance.add(AttendanceRecord(date = date, checkInTime = time))
+            attendanceRecords.add(
+                AttendanceRecord(
+                    employeeId = emp.id,
+                    date = date,
+                    checkInTime = time
+                )
+            )
         } else {
             existing.checkInTime = time
         }
@@ -33,7 +47,7 @@ class EmployeeDAO {
     fun checkOut(id: String, date: LocalDate, time: LocalTime): String? {
         val emp = findById(id) ?: return "Employee not found"
 
-        val record = emp.attendance.find { it.date == date }
+        val record = attendanceRecords.find { it.employeeId == id && it.date == date }
             ?: return "No check-in found for this date"
 
         if (record.checkInTime == null) return "Cannot check out without check-in"
@@ -46,18 +60,33 @@ class EmployeeDAO {
         return null
     }
 
+    fun getAttendanceByEmployee(id: String): List<AttendanceRecord> {
+        return attendanceRecords.filter { it.employeeId == id }
+    }
+
     private fun calculateWorkingHours(checkIn: LocalTime, checkOut: LocalTime): String {
         val duration = Duration.between(checkIn, checkOut)
         val hours = duration.toHours()
         val minutes = duration.toMinutesPart()
         return String.format("%02d:%02d", hours, minutes)
     }
+    fun calculateTotalWorkingHours(employeeId: String, startDate: LocalDate, endDate: LocalDate): String {
+        val totalMinutesWorked = attendanceRecords
+            .filter { record ->
+                record.employeeId == employeeId &&
+                        record.totalWorkingHours != null &&
+                        !record.date.isBefore(startDate) &&
+                        !record.date.isAfter(endDate)
+            }
+            .sumOf { record ->
+                record.totalWorkingHours!!
+                    .split(":")
+                    .let { (hours, minutes) ->
+                        hours.toLong() * 60 + minutes.toLong()
+                    }
+            }
+
+        return String.format("%02d:%02d", totalMinutesWorked / 60, totalMinutesWorked % 60)
+    }
+
 }
-
-
-/*
-"date": [2025, 8, 11],
-"checkInTime": [11, 17]
-is Jackson’s default serialization for Java/Kotlin LocalDate and LocalTime when you don’t register any date/time formatting module.
-It treats them as lists of components (year, month, day for LocalDate and hour, minute for LocalTime).
- */
